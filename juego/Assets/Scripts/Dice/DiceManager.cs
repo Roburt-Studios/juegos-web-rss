@@ -11,7 +11,8 @@ public class DiceManager : MonoBehaviour, IService
 
     void Awake()
     {
-        manager = ServiceLocator.Instance.GetService<PlayerClassManager>();
+        if (ServiceLocator.Instance != null)
+            manager = ServiceLocator.Instance.GetService<PlayerClassManager>();
     }
 
     public void Initialize() { }
@@ -24,7 +25,10 @@ public class DiceManager : MonoBehaviour, IService
     /// </summary>
     public DiceRoll Roll(bool applyCharisma)
     {
-        int charisma = applyCharisma
+        if (applyCharisma && manager == null && ServiceLocator.Instance != null)
+            manager = ServiceLocator.Instance.GetService<PlayerClassManager>();
+
+        int charisma = applyCharisma && manager != null
             ? PlayerDataFactory.GetData(manager.characterClass).Charisma
             : 0;
 
@@ -45,7 +49,7 @@ public class DiceManager : MonoBehaviour, IService
 
         float prob = Mathf.Clamp01(charisma / 100f);
 
-        if(UnityEngine.Random.value < prob)
+        if (UnityEngine.Random.value < prob)
         {
             result = Mathf.Max(result, UnityEngine.Random.Range(1, 7));
         }
