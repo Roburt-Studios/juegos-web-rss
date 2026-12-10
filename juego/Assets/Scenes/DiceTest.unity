@@ -205,7 +205,7 @@ MonoBehaviour:
       - m_Target: {fileID: 281438121}
         m_TargetAssemblyTypeName: DiceManager, Assembly-CSharp
         m_MethodName: RollDices
-        m_Mode: 1
+        m_Mode: 6
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
           m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine

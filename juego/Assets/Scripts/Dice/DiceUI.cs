@@ -1,5 +1,5 @@
+using System;
 using System.Collections;
-using TMPro;
 using UnityEngine;
 
 public class DiceUI : MonoBehaviour
@@ -12,9 +12,6 @@ public class DiceUI : MonoBehaviour
 
     [SerializeField]
     private GameObject dice2;
-
-    [SerializeField]
-    private TMP_Text scoreText;
 
     private Canvas diceCanvas;
     private Dice firstDie;
@@ -29,9 +26,6 @@ public class DiceUI : MonoBehaviour
 
         firstDie = dice1 != null ? dice1.GetComponent<Dice>() : null;
         secondDie = dice2 != null ? dice2.GetComponent<Dice>() : null;
-
-        if (scoreText != null)
-            scoreText.text = string.Empty;
     }
 
     private void OnEnable()
@@ -54,27 +48,42 @@ public class DiceUI : MonoBehaviour
 
     private void ShowRoll(object sender, DiceRoll roll)
     {
-        RenderRoll(roll);
+        PlayRoll(roll);
     }
 
-    private void RenderRoll(DiceRoll roll)
+    public void PlayRoll(DiceRoll roll, Action<DiceRoll> onComplete = null)
     {
-        if (firstDie == null || secondDie == null || scoreText == null)
-        {
-            Debug.LogError("DiceUI: asigna ambos dados y el texto del resultado en el Inspector.", this);
-            return;
-        }
-
         if (rollRoutine != null)
             StopCoroutine(rollRoutine);
 
-        scoreText.text = string.Empty;
+        dice1.SetActive(true);
+        dice2.SetActive(true);
         float firstDuration = firstDie.PlayAnimation(roll.FirstDie);
         float secondDuration = secondDie.PlayAnimation(roll.SecondDie);
-        rollRoutine = StartCoroutine(ShowResultAfterRoll(roll, Mathf.Max(firstDuration, secondDuration)));
+        rollRoutine = StartCoroutine(
+            ShowResultAfterRoll(roll, Mathf.Max(firstDuration, secondDuration), onComplete)
+        );
     }
 
-    private IEnumerator ShowResultAfterRoll(DiceRoll roll, float duration)
+    public void HideRoll()
+    {
+        if (rollRoutine != null)
+        {
+            StopCoroutine(rollRoutine);
+            rollRoutine = null;
+        }
+
+        if (dice1 != null)
+            dice1.SetActive(false);
+        if (dice2 != null)
+            dice2.SetActive(false);
+    }
+
+    private IEnumerator ShowResultAfterRoll(
+        DiceRoll roll,
+        float duration,
+        Action<DiceRoll> onComplete
+    )
     {
         // El Animator procesa los triggers en su siguiente actualización.
         yield return null;
@@ -82,7 +91,7 @@ public class DiceUI : MonoBehaviour
 
         firstDie.SetResult();
         secondDie.SetResult();
-        scoreText.text = "Score: " + roll.Total;
         rollRoutine = null;
+        onComplete?.Invoke(roll);
     }
 }

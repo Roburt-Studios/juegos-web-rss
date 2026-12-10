@@ -9,6 +9,8 @@ public class DiceManager : MonoBehaviour, IService
 
     PlayerClassManager manager;
 
+    public DiceUI DiceUI;
+
     void Awake()
     {
         if (ServiceLocator.Instance != null)
@@ -28,9 +30,10 @@ public class DiceManager : MonoBehaviour, IService
         if (applyCharisma && manager == null && ServiceLocator.Instance != null)
             manager = ServiceLocator.Instance.GetService<PlayerClassManager>();
 
-        int charisma = applyCharisma && manager != null
-            ? PlayerDataFactory.GetData(manager.characterClass).Charisma
-            : 0;
+        int charisma =
+            applyCharisma && manager != null
+                ? PlayerDataFactory.GetData(manager.characterClass).Charisma
+                : 0;
 
         int firstNum = MayIncreaseWithCharisma(charisma);
         int secondNum = MayIncreaseWithCharisma(charisma);
@@ -39,6 +42,15 @@ public class DiceManager : MonoBehaviour, IService
         Rolled?.Invoke(this, LastRoll);
 
         return LastRoll;
+    }
+
+    public DiceRoll DiceRollRender(bool applyCharisma, Action<DiceRoll> onComplete = null)
+    {
+        DiceRoll roll = Roll(applyCharisma);
+
+        DiceUI.PlayRoll(roll, onComplete);
+
+        return roll;
     }
 
     //Hay reroll según lo alto que sea el carisma, a más alto más probabilidad de hacer reroll, pero ello no implica sacar

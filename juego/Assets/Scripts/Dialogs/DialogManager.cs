@@ -21,11 +21,14 @@ public class DialogManager : MonoBehaviour, IService
     private readonly HashSet<string> rolledDialogs = new();
     private Dialog currentDialog;
     private CombatEncounter currentEncounter;
-    [SerializeField] private BattleManager battleManager;
+
+    [SerializeField]
+    private BattleManager battleManager;
     private Dialog.Node currentNode;
     private Dialog.Option pendingRollOption;
     private string pendingRollNextId;
     private DiceManager diceManager;
+    private bool rollInProgress;
     private bool inDialog;
     private float lastAdvanceTime;
     private int lastCompletionFrame = -1;
@@ -86,7 +89,10 @@ public class DialogManager : MonoBehaviour, IService
     {
         if (inDialog || uiController == null || dialogDB == null)
         {
-            Debug.LogError($"DialogManager: no se puede iniciar {dialogId}; diálogo activo o interfaz/base de datos sin inicializar.", this);
+            Debug.LogError(
+                $"DialogManager: no se puede iniciar {dialogId}; diálogo activo o interfaz/base de datos sin inicializar.",
+                this
+            );
             return false;
         }
 
@@ -108,6 +114,7 @@ public class DialogManager : MonoBehaviour, IService
         inDialog = true;
         pendingRollOption = null;
         pendingRollNextId = null;
+        rollInProgress = false;
         lastCompletionFrame = -1;
         lastAdvanceTime = Time.time;
         ShowCurrentNode();
@@ -116,7 +123,12 @@ public class DialogManager : MonoBehaviour, IService
 
     public void AdvanceDialog()
     {
-        if (!inDialog || currentNode == null || Time.frameCount == lastCompletionFrame)
+        if (
+            !inDialog
+            || currentNode == null
+            || rollInProgress
+            || Time.frameCount == lastCompletionFrame
+        )
             return;
 
         if (uiController.CompleteCurrentText())
@@ -202,6 +214,7 @@ public class DialogManager : MonoBehaviour, IService
             !inDialog
             || currentNode == null
             || !currentNode.isChoice
+            || rollInProgress
             || index < 0
             || index >= currentNode.options.Count
             || Time.frameCount == lastCompletionFrame
@@ -229,23 +242,39 @@ public class DialogManager : MonoBehaviour, IService
 
     public void RollForChoice()
     {
-        if (!inDialog || pendingRollOption == null)
+        if (!inDialog || pendingRollOption == null || rollInProgress)
             return;
 
         if (diceManager == null)
-            diceManager = GetComponent<DiceManager>();
+            diceManager = ServiceLocator.Instance.GetComponent<DiceManager>();
         if (diceManager == null)
-            diceManager = gameObject.AddComponent<DiceManager>();
+        {
+            Debug.LogError("DialogManager: No encontrado Dice Manager en el SL.", this);
+            return;
+        }
 
-        DiceRoll roll = diceManager.Roll(true);
-        rolledDialogs.Add(currentDialog.id);
-        int difficulty = pendingRollOption.difficulty;
-        bool success = roll.Total >= difficulty;
-        pendingRollNextId = success ? pendingRollOption.nextId : pendingRollOption.failureNextId;
+        Dialog.Option option = pendingRollOption;
         pendingRollOption = null;
+        rollInProgress = true;
+        uiController.ShowRolling();
+        rolledDialogs.Add(currentDialog.id);
         lastCompletionFrame = Time.frameCount;
         lastAdvanceTime = Time.time;
-        uiController.ShowRollResult(roll, difficulty, success);
+        diceManager.DiceRollRender(
+            true,
+            roll =>
+            {
+                if (!inDialog)
+                    return;
+
+                bool success = roll.Total >= option.difficulty;
+                pendingRollNextId = success ? option.nextId : option.failureNextId;
+                rollInProgress = false;
+                lastCompletionFrame = Time.frameCount;
+                lastAdvanceTime = Time.time;
+                uiController.ShowRollResult(roll, option.difficulty, success);
+            }
+        );
     }
 
     private void GoToNode(string nodeId)
@@ -289,6 +318,7 @@ public class DialogManager : MonoBehaviour, IService
         currentEncounter = null;
         pendingRollOption = null;
         pendingRollNextId = null;
+        rollInProgress = false;
         uiController.HideUI();
         if (restoreInput)
             Invoke(nameof(RestoreGameplayControl), 0.1f);

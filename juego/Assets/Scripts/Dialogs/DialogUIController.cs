@@ -11,6 +11,8 @@ public class DialogUIController : MonoBehaviour
     public TextMeshProUGUI dialogText;
     public Button nextButton;
     public Image characterImage;
+
+    private DiceUI diceUI;
     public float textSpeed = 0.05f;
     public bool showInstantly = false;
 
@@ -25,6 +27,7 @@ public class DialogUIController : MonoBehaviour
     public void Initialize(DialogManager dialogManager)
     {
         manager = dialogManager;
+        diceUI = GetComponent<DiceUI>();
         dialogCanvas = GetComponent<Canvas>();
         dialogCanvas.sortingOrder = 21;
         nextButton.onClick.RemoveListener(manager.AdvanceDialog);
@@ -40,6 +43,7 @@ public class DialogUIController : MonoBehaviour
             return;
         }
 
+        diceUI.HideRoll();
         ClearOptions();
         dialogCanvas.sortingOrder = 21;
         dialogCanvas.enabled = true;
@@ -95,6 +99,7 @@ public class DialogUIController : MonoBehaviour
 
     public void ShowRollPrompt(int difficulty)
     {
+        diceUI.HideRoll();
         ClearOptions();
         if (textCoroutine != null)
             StopCoroutine(textCoroutine);
@@ -106,6 +111,16 @@ public class DialogUIController : MonoBehaviour
         characterImage.enabled = false;
         nextButton.gameObject.SetActive(false);
         CreateActionButton("Tirar 2d6", manager.RollForChoice, 0, 1);
+    }
+
+    public void ShowRolling()
+    {
+        ClearOptions();
+        fullText = "Tirando los dados...";
+        dialogText.enabled = true;
+        dialogText.color = Color.white;
+        dialogText.text = fullText;
+        nextButton.gameObject.SetActive(false);
     }
 
     public void ShowRollResult(DiceRoll roll, int difficulty, bool success)
@@ -221,6 +236,7 @@ public class DialogUIController : MonoBehaviour
 
     public void HideUI()
     {
+        diceUI?.HideRoll();
         if (textCoroutine != null)
             StopCoroutine(textCoroutine);
         textCoroutine = null;

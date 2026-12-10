@@ -26,12 +26,11 @@ public class BattleManager : MonoBehaviour
     [Header("Interfaz")]
     public BattleUI battleUI;
 
-    [Header("Dados")]
-    [SerializeField]
     private DiceManager diceManager;
 
     [Header("Pociones")]
-    [SerializeField] private InventoryItem potionItem;
+    [SerializeField]
+    private InventoryItem potionItem;
 
     private InventoryService inventory;
 
@@ -62,12 +61,13 @@ public class BattleManager : MonoBehaviour
 
     private void Start()
     {
-        if (diceManager == null)
-            diceManager = GetComponent<DiceManager>();
+        diceManager =
+            ServiceLocator.Instance != null
+                ? ServiceLocator.Instance.GetComponent<DiceManager>()
+                : null;
 
         if (
             battleUI == null
-            || diceManager == null
             || party == null
             || party.Length == 0
             || enemies == null
