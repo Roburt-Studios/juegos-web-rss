@@ -6,6 +6,7 @@ using UnityEngine;
 public class DiceManager : MonoBehaviour, IService
 {
     public event EventHandler<DiceRoll> Rolled;
+    public event Action<int> RerollRequested;
 
     PlayerClassManager manager;
 
@@ -15,6 +16,8 @@ public class DiceManager : MonoBehaviour, IService
     {
         if (ServiceLocator.Instance != null)
             manager = ServiceLocator.Instance.GetService<PlayerClassManager>();
+        if (DiceUI != null)
+            DiceUI.RerollRequested = diceIndex => RerollRequested?.Invoke(diceIndex);
     }
 
     public void Initialize() { }
@@ -53,6 +56,34 @@ public class DiceManager : MonoBehaviour, IService
         return roll;
     }
 
+    public DiceRoll RerollDice(int diceIndex, bool applyCharisma)
+    {
+        if (applyCharisma && manager == null && ServiceLocator.Instance != null)
+            manager = ServiceLocator.Instance.GetService<PlayerClassManager>();
+
+        int charisma =
+            applyCharisma && manager != null
+                ? PlayerDataFactory.GetData(manager.characterClass).Charisma
+                : 0;
+        int result = MayIncreaseWithCharisma(charisma);
+        LastRoll =
+            diceIndex == 0
+                ? new DiceRoll(result, LastRoll.SecondDice)
+                : new DiceRoll(LastRoll.FirstDice, result);
+        return LastRoll;
+    }
+
+    public void RerollDiceRender(int diceIndex, bool applyCharisma, Action<DiceRoll> onComplete)
+    {
+        DiceRoll roll = RerollDice(diceIndex, applyCharisma);
+        DiceUI.PlayReroll(diceIndex, roll, onComplete);
+    }
+
+    public void HideRoll() => DiceUI?.HideRoll();
+
+    public bool IsPointerOverRerollDice(Vector2 screenPosition) =>
+        DiceUI != null && DiceUI.IsPointerOverRerollDice(screenPosition);
+
     //Hay reroll según lo alto que sea el carisma, a más alto más probabilidad de hacer reroll, pero ello no implica sacar
     //siempre un mejor resultado, solo uno que no sea peor
     public int MayIncreaseWithCharisma(int charisma)
@@ -78,13 +109,13 @@ public class DiceManager : MonoBehaviour, IService
 
 public readonly struct DiceRoll
 {
-    public int FirstDie { get; }
-    public int SecondDie { get; }
-    public int Total => FirstDie + SecondDie;
+    public int FirstDice { get; }
+    public int SecondDice { get; }
+    public int Total => FirstDice + SecondDice;
 
-    public DiceRoll(int firstDie, int secondDie)
+    public DiceRoll(int firstDice, int secondDice)
     {
-        FirstDie = firstDie;
-        SecondDie = secondDie;
+        FirstDice = firstDice;
+        SecondDice = secondDice;
     }
 }

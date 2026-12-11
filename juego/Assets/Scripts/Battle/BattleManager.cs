@@ -340,9 +340,9 @@ public class BattleManager : MonoBehaviour
             + " "
             + target.unitName
             + " (2d6: "
-            + roll.FirstDie
+            + roll.FirstDice
             + "+"
-            + roll.SecondDie
+            + roll.SecondDice
             + ", +"
             + roll.Total
             + ", "

@@ -26,6 +26,7 @@ public class DialogManager : MonoBehaviour, IService
     private BattleManager battleManager;
     private Dialog.Node currentNode;
     private Dialog.Option pendingRollOption;
+    private Dialog.Option activeRollOption;
     private string pendingRollNextId;
     private DiceManager diceManager;
     private bool rollInProgress;
@@ -55,7 +56,12 @@ public class DialogManager : MonoBehaviour, IService
         if (uiController == null)
             Debug.LogError("DialogManager: falta DialogUIController.");
         else
+        {
             uiController.Initialize(this);
+            diceManager = ServiceLocator.Instance.GetComponent<DiceManager>();
+            if (diceManager != null)
+                diceManager.RerollRequested += RerollDice;
+        }
     }
 
     public bool TryGetCharacterSprite(string characterId, out Sprite sprite) =>
@@ -80,7 +86,11 @@ public class DialogManager : MonoBehaviour, IService
 
         if (
             Keyboard.current.tabKey.wasPressedThisFrame
-            || (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+            || (
+                Mouse.current != null
+                && Mouse.current.leftButton.wasPressedThisFrame
+                && (diceManager == null || !diceManager.IsPointerOverRerollDice(Mouse.current.position.ReadValue()))
+            )
         )
             AdvanceDialog();
     }
@@ -113,6 +123,7 @@ public class DialogManager : MonoBehaviour, IService
         input.DisableAllInput();
         inDialog = true;
         pendingRollOption = null;
+        activeRollOption = null;
         pendingRollNextId = null;
         rollInProgress = false;
         lastCompletionFrame = -1;
@@ -232,6 +243,7 @@ public class DialogManager : MonoBehaviour, IService
         if (option.difficulty > 0)
         {
             pendingRollOption = option;
+            diceManager?.HideRoll();
             uiController.ShowRollPrompt(option.difficulty);
         }
         else
@@ -253,32 +265,59 @@ public class DialogManager : MonoBehaviour, IService
             return;
         }
 
-        Dialog.Option option = pendingRollOption;
+        activeRollOption = pendingRollOption;
         pendingRollOption = null;
         rollInProgress = true;
         uiController.ShowRolling();
         rolledDialogs.Add(currentDialog.id);
         lastCompletionFrame = Time.frameCount;
         lastAdvanceTime = Time.time;
-        diceManager.DiceRollRender(
-            true,
-            roll =>
-            {
-                if (!inDialog)
-                    return;
+        diceManager.DiceRollRender(true, CompleteRoll);
+    }
 
-                bool success = roll.Total >= option.difficulty;
-                pendingRollNextId = success ? option.nextId : option.failureNextId;
-                rollInProgress = false;
-                lastCompletionFrame = Time.frameCount;
-                lastAdvanceTime = Time.time;
-                uiController.ShowRollResult(roll, option.difficulty, success);
-            }
-        );
+    public void RerollDice(int diceIndex)
+    {
+        if (
+            !inDialog
+            || activeRollOption == null
+            || rollInProgress
+            || (diceIndex != 0 && diceIndex != 1)
+        )
+            return;
+
+        BattleUnit player = battleManager.party[0];
+        if (player == null || !player.IsAlive)
+            return;
+        if (diceIndex == 0)
+        {
+            if (player.currentHP < 20)
+                return;
+            player.currentHP -= 20;
+        }
+        else if (!player.SpendMana(20))
+            return;
+
+        rollInProgress = true;
+        uiController.ShowRolling();
+        diceManager.RerollDiceRender(diceIndex, true, CompleteRoll);
+    }
+
+    private void CompleteRoll(DiceRoll roll)
+    {
+        if (!inDialog || activeRollOption == null)
+            return;
+
+        bool success = roll.Total >= activeRollOption.difficulty;
+        pendingRollNextId = success ? activeRollOption.nextId : activeRollOption.failureNextId;
+        rollInProgress = false;
+        lastCompletionFrame = Time.frameCount;
+        lastAdvanceTime = Time.time;
+        uiController.ShowRollResult(roll, activeRollOption.difficulty, success);
     }
 
     private void GoToNode(string nodeId)
     {
+        activeRollOption = null;
         if (string.IsNullOrEmpty(nodeId))
         {
             EndDialog();
@@ -298,6 +337,7 @@ public class DialogManager : MonoBehaviour, IService
     private void ShowCurrentNode()
     {
         charactersSpriteMap.TryGetValue(currentNode.characterId, out Sprite sprite);
+        diceManager?.HideRoll();
         uiController.ShowNode(currentNode, sprite);
     }
 
@@ -317,8 +357,10 @@ public class DialogManager : MonoBehaviour, IService
         currentDialog = null;
         currentEncounter = null;
         pendingRollOption = null;
+        activeRollOption = null;
         pendingRollNextId = null;
         rollInProgress = false;
+        diceManager?.HideRoll();
         uiController.HideUI();
         if (restoreInput)
             Invoke(nameof(RestoreGameplayControl), 0.1f);
