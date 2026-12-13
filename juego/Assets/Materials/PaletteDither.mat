@@ -31,7 +31,7 @@ Material:
     m_Floats:
     - _Ambient: 0.25
     - _Cull: 2
-    - _DitherScale: 1
+    - _DitherScale: 2.79
     - _Exposure: 1
     - _LightStrength: 0.75
     m_Colors:

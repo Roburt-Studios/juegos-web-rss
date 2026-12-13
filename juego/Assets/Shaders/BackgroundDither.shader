@@ -27,6 +27,7 @@ Shader "Stylized/Background Dither"
             #pragma target 3.0
             #pragma vertex Vert
             #pragma fragment Frag
+            // #pragma multi_compile_fog
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
@@ -50,6 +51,7 @@ Shader "Stylized/Background Dither"
             {
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
+                // half fogFactor : TEXCOORD1;
             };
 
             Varyings Vert(Attributes input)
@@ -58,6 +60,7 @@ Shader "Stylized/Background Dither"
                 VertexPositionInputs position = GetVertexPositionInputs(input.positionOS.xyz);
                 output.positionCS = position.positionCS;
                 output.positionWS = position.positionWS;
+                // output.fogFactor = ComputeFogFactor(position.positionCS.z);
                 return output;
             }
 
@@ -83,7 +86,8 @@ Shader "Stylized/Background Dither"
                 half3 color = index == 0 ? _Darkest.rgb :
                               index == 1 ? _Dark.rgb :
                               index == 2 ? _Light.rgb : _Lightest.rgb;
-                return half4(color, 1.0);
+                // return half4(MixFog(color, input.fogFactor), 1.0);
+                 return half4(color, 1.0);
             }
             ENDHLSL
         }

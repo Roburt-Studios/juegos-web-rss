@@ -30,6 +30,7 @@ Shader "Stylized/Palette Dither"
             #pragma target 3.0
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma multi_compile_fog
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
 
@@ -65,6 +66,7 @@ Shader "Stylized/Palette Dither"
                 float2 uv : TEXCOORD0;
                 half3 normalWS : TEXCOORD1;
                 float3 positionWS : TEXCOORD2;
+                half fogFactor : TEXCOORD3;
             };
 
             Varyings Vert(Attributes input)
@@ -75,6 +77,7 @@ Shader "Stylized/Palette Dither"
                 output.uv = TRANSFORM_TEX(input.uv, _BaseMap);
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 output.positionWS = position.positionWS;
+                output.fogFactor = ComputeFogFactor(position.positionCS.z);
                 return output;
             }
 
@@ -103,7 +106,7 @@ Shader "Stylized/Palette Dither"
                 half3 color = index == 0 ? _Darkest.rgb :
                               index == 1 ? _Dark.rgb :
                               index == 2 ? _Light.rgb : _Lightest.rgb;
-                return half4(color, 1.0);
+                return half4(MixFog(color, input.fogFactor), 1.0);
             }
             ENDHLSL
         }

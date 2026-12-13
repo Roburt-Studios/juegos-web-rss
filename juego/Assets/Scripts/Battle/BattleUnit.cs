@@ -18,6 +18,10 @@ public class BattleUnit : MonoBehaviour
     [SerializeField]
     private Sprite battleSprite;
 
+    [Header("Barra de vida (UI)")]
+    [SerializeField]
+    private Image healthBarFill;
+
     public bool IsAlive => currentHP > 0;
 
     private Image image;
@@ -47,6 +51,7 @@ public class BattleUnit : MonoBehaviour
 
         currentHP = Mathf.Clamp(currentHP, 0, maxHP);
         currentMP = Mathf.Clamp(currentMP, 0, maxMP);
+        UpdateHealthBar();
     }
 
     public void Initialize(
@@ -72,6 +77,7 @@ public class BattleUnit : MonoBehaviour
                 opponentSprite != null ? opponentSprite
                 : battleSprite != null ? battleSprite
                 : defaultSprite;
+        UpdateHealthBar();
         SetSelected(false);
     }
 
@@ -100,6 +106,7 @@ public class BattleUnit : MonoBehaviour
         }
 
         currentHP = Mathf.Max(0, currentHP - damage);
+        UpdateHealthBar();
         UpdateAppearance();
     }
 
@@ -109,7 +116,14 @@ public class BattleUnit : MonoBehaviour
             return;
 
         currentHP = Mathf.Min(maxHP, currentHP + amount);
+        UpdateHealthBar();
         UpdateAppearance();
+    }
+
+    private void UpdateHealthBar()
+    {
+        if (healthBarFill != null)
+            healthBarFill.fillAmount = maxHP > 0 ? Mathf.Clamp01((float)currentHP / maxHP) : 0f;
     }
 
     public bool SpendMana(int amount)
